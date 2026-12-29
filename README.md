@@ -18,3 +18,11 @@ Enter eligible departures in one direction on the same [GTFS service day](https:
 The [calculator](margin.py) does not import schedules, determine transfer permissions or account for delays. Check dates, platform access and applicable restrictions separately.
 
 Run [tests](test_margin.py) with `python -m unittest -v`. CI also runs Ruff 0.17.8 (`ruff format --check .`, `ruff check .`), Prettier 3.10.3 on Markdown and workflow YAML, and Lychee 0.24.2 on README links.
+
+## Compare service calendars
+
+Run `python services.py timetable.zip 2026-12-28 2026-12-29` with a local GTFS ZIP and dates within its coverage. The [calendar reader](services.py) returns JSON with the archive SHA-256 and sorted active service IDs by date. The hash identifies bytes, not their publisher. For example, a synthetic Monday service cancelled on the 28th and a Tuesday addition give `"services": {"2026-12-28": [], "2026-12-29": ["holiday"]}`.
+
+SQLite applies weekly flags within inclusive dates, adds exception type 1 and removes type 2. An exceptions-only calendar also works. Empty results can mean missing coverage. These IDs identify schedules, not routes or confirmed departures. The manual calculator still requires eligible times.
+
+Use trusted local feeds up to 96 MiB with at most 128 unique entries. Only root-level calendar.txt and calendar_dates.txt are read (UTF-8, stored or deflated, up to 16 MiB each). No extraction or persistent database. Duplicate keys and invalid dates abort the transaction. Other members are not validated. [Synthetic tests](test_services.py) cover boundaries, exceptions and rollback.
