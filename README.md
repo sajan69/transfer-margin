@@ -26,3 +26,11 @@ Run `python services.py timetable.zip 2026-12-28 2026-12-29` with a local GTFS Z
 SQLite applies weekly flags within inclusive dates, adds exception type 1 and removes type 2. An exceptions-only calendar also works. Empty results can mean missing coverage. These IDs identify schedules, not routes or confirmed departures. The manual calculator still requires eligible times.
 
 Use trusted local feeds up to 96 MiB with at most 128 unique entries. Only root-level calendar.txt and calendar_dates.txt are read (UTF-8, stored or deflated, up to 16 MiB each). No extraction or persistent database. Duplicate keys and invalid dates abort the transaction. Other members are not validated. [Synthetic tests](test_services.py) cover boundaries, exceptions and rollback.
+
+## Compare stop departures
+
+Run `python services.py timetable.zip 2026-12-30 2026-12-31 --board 01 R` using a stop ID and route ID from your feed. In the [synthetic example](test_timetable.py), trip T leaves City at 24:01:00 on the first service day and has no entry for the second. Use IDs exactly, including leading zeros. The route label 07 is distinct from ID R.
+
+Board mode additionally loads stops, routes, trips and stop times in one transaction. The [query](timetable.py) lists regular pickups with a later stop, across both directions. Check the headsign. Empty lists can also mean unknown IDs. This is a departure list, not a transfer eligibility check.
+
+Use fixed schedules with explicit arrival and departure times throughout. Frequency feeds are rejected. Times are shown as supplied without distinguishing estimates. Uncompressed limits are 16 MiB each for stops and routes, 64 MiB for trips and 512 MiB for stop times. Allow extra memory for SQLite tables and indexes. Transfer rules are not applied.

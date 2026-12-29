@@ -15,16 +15,16 @@ LIMIT = 96 * 1024**2
 DAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 
 
-def rows(feed, name, fields):
+def rows(feed, name, fields, optional=(), *, mib=16):
     if name not in feed.namelist():
         return
     info = feed.getinfo(name)
     if (
-        info.file_size > 16 * 1024**2
+        info.file_size > mib * 1024**2
         or info.compress_type not in (0, 8)
         or info.flag_bits & 1
     ):
-        raise ValueError("unsupported calendar member")
+        raise ValueError("unsupported timetable member")
     with feed.open(info) as raw:
         reader = csv.reader(
             io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""), strict=True
@@ -33,6 +33,7 @@ def rows(feed, name, fields):
         if len(set(header)) != len(header) or not set(fields) <= set(header):
             raise ValueError(f"{name}: invalid header")
         indexes = [header.index(field) for field in fields]
+        indexes.extend(header.index(f) if f in header else None for f in optional)
         for number, row in enumerate(reader, 2):
             if (
                 len(row) != len(header)
@@ -40,7 +41,7 @@ def rows(feed, name, fields):
                 or any("\0" in v for v in row)
             ):
                 raise ValueError(f"{name}: invalid record {number}")
-            yield [row[i] for i in indexes]
+            yield [row[i] if i is not None else "" for i in indexes]
 
 
 def day(value):
@@ -49,7 +50,7 @@ def day(value):
     return date.fromisoformat(value).isoformat()
 
 
-def load(db, path):
+def load(db, path, *, include_calls=False):
     """Load into a fresh connection. Roll back schema and data together."""
     with path.open("rb") as source:
         data = source.read(LIMIT + 1)
@@ -60,6 +61,7 @@ def load(db, path):
         names = feed.namelist()
         if len(names) > 128 or len(names) != len(set(names)):
             raise ValueError("too many or duplicate archive entries")
+        db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN")
         db.execute("CREATE TABLE snapshot(sha256 TEXT)")
         db.execute("INSERT INTO snapshot VALUES (?)", (digest,))
@@ -89,6 +91,10 @@ def load(db, path):
             count += 1
         if not count:
             raise ValueError("missing calendar records")
+        if include_calls:
+            from timetable import import_calls
+
+            import_calls(db, feed, rows)
     return digest
 
 
@@ -114,10 +120,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("dates", nargs="+", type=date.fromisoformat)
+    parser.add_argument("--board", nargs=2, metavar=("STOP", "ROUTE"))
     args = parser.parse_args()
     try:
         with closing(sqlite3.connect(":memory:")) as db:
-            digest = load(db, args.archive)
+            digest = load(db, args.archive, include_calls=bool(args.board))
+            if args.board:
+                from timetable import departures
+
+                print(
+                    json.dumps(
+                        {
+                            "sha256": digest,
+                            "departures": {
+                                d.isoformat(): departures(
+                                    db, active(db, d), *args.board
+                                )
+                                for d in args.dates
+                            },
+                        }
+                    )
+                )
+                return
             print(
                 json.dumps(
                     {
