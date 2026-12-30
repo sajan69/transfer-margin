@@ -15,11 +15,23 @@ def calls(records):
         yield trip, int(seq), stop, arrival, departure, int(pick or 0), int(drop or 0)
 
 
+def import_catalog(db, feed, rows):
+    db.execute("CREATE TABLE stops(id TEXT PRIMARY KEY, name TEXT)")
+    db.execute("CREATE TABLE routes(id TEXT PRIMARY KEY, short TEXT, long TEXT)")
+    db.executemany(
+        "INSERT INTO stops VALUES(?,?)",
+        rows(feed, "stops.txt", ["stop_id", "stop_name"]),
+    )
+    db.executemany(
+        "INSERT INTO routes VALUES(?,?,?)",
+        rows(feed, "routes.txt", ["route_id"], ["route_short_name", "route_long_name"]),
+    )
+
+
 def import_calls(db, feed, rows):
     if "frequencies.txt" in feed.namelist():
         raise ValueError("frequency schedules not supported")
-    db.execute("CREATE TABLE stops(id TEXT PRIMARY KEY, name TEXT)")
-    db.execute("CREATE TABLE routes(id TEXT PRIMARY KEY, short TEXT, long TEXT)")
+    import_catalog(db, feed, rows)
     db.execute("CREATE TABLE service_ids(id TEXT PRIMARY KEY)")
     db.execute(
         "INSERT INTO service_ids SELECT id FROM weekly UNION SELECT id FROM changes WHERE kind='1'"
@@ -29,14 +41,6 @@ def import_calls(db, feed, rows):
     db.execute("""CREATE TABLE calls(trip TEXT REFERENCES trips, seq INTEGER,
       stop TEXT REFERENCES stops, arrival INTEGER, departure INTEGER,
       pickup INTEGER, dropoff INTEGER, PRIMARY KEY(trip,seq)) WITHOUT ROWID""")
-    db.executemany(
-        "INSERT INTO stops VALUES(?,?)",
-        rows(feed, "stops.txt", ["stop_id", "stop_name"]),
-    )
-    db.executemany(
-        "INSERT INTO routes VALUES(?,?,?)",
-        rows(feed, "routes.txt", ["route_id"], ["route_short_name", "route_long_name"]),
-    )
     db.executemany(
         "INSERT INTO trips VALUES(?,?,?,?)",
         rows(

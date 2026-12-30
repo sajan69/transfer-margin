@@ -63,3 +63,9 @@ Take route R from A to X, walk to Y and board Q toward Z. The [comparison](conne
 [Transfer rules](transfers.py) apply in one direction. Types 0 and 1 report recommended and timed connections without assuming a vehicle will wait. Type 2 requires a minimum; any supplied minimum (up to nine digits in seconds) applies alongside the walk using the larger value. Type 3 suppresses comparison. Missing rules report unspecified: walking time alone is a scenario, not confirmation of permission or a walkable path. A null arrival means no matching inbound call after applying the threshold. No adjacent service days are combined.
 
 Comparison mode rejects station, route, trip and linked-trip rules rather than guessing precedence. Use direct stop pairs in a root-level transfers.txt up to 16 MiB, or omit the file. The separate boards do not check transfer rules.
+
+## Look up IDs
+
+Run `python lookup.py demo.zip stops City` or `python lookup.py demo.zip routes 07` on the example above to find stop A or route R. [Lookup](lookup.py) searches IDs and labels by literal substring (ASCII case insensitive), prioritises exact IDs and returns up to 20 matches. Refine the query if `more` is true. Keep leading zeros when copying IDs.
+
+Lookup reads the calendar, stops and routes without indexing trips or stop times. A match does not establish service on a particular date. Compare the ZIP hash with the connection report to confirm both used the same snapshot.
