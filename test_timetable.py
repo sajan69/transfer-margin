@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import tempfile
 import unittest
@@ -5,6 +6,7 @@ from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
 
+from audit import audit
 from services import active, load
 from timetable import departures
 
@@ -47,6 +49,18 @@ class Board(unittest.TestCase):
         self.assertEqual(self.board(day=31), [])
         self.assertEqual(self.board("02"), [])
         self.assertEqual(self.board(route="07"), [])
+
+    def test_snapshot_audit(self):
+        self.build()
+        report = audit(self.path)
+        self.assertEqual(
+            report["sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest()
+        )
+        self.assertEqual(
+            report["rows"],
+            dict(weekly=0, changes=1, stops=2, routes=1, trips=1, calls=2),
+        )
+        self.assertEqual(report["departures_after_service_midnight"], 2)
 
     def test_pickup(self):
         for flag in "123":
