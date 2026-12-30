@@ -50,7 +50,7 @@ def day(value):
     return date.fromisoformat(value).isoformat()
 
 
-def load(db, path, *, include_calls=False):
+def load(db, path, *, include_calls=False, include_rules=False):
     """Load into a fresh connection. Roll back schema and data together."""
     with path.open("rb") as source:
         data = source.read(LIMIT + 1)
@@ -104,10 +104,14 @@ def load(db, path, *, include_calls=False):
             count += 1
         if not count:
             raise ValueError("missing calendar records")
-        if include_calls:
+        if include_calls or include_rules:
             from timetable import import_calls
 
             import_calls(db, feed, rows)
+        if include_rules:
+            from transfers import import_rules
+
+            import_rules(db, feed, rows)
     return digest
 
 
