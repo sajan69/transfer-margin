@@ -39,6 +39,21 @@ class Calendars(unittest.TestCase):
         )
         self.assertEqual(active(self.db, date(2027, 1, 4)), [])
 
+    def test_declared_coverage(self):
+        with ZipFile(self.path, "w") as z:
+            z.writestr("calendar.txt", WEEK)
+            z.writestr(
+                "feed_info.txt",
+                "feed_publisher_name,feed_start_date,feed_end_date\nDemo,20261228,20261230",
+            )
+        load(self.db, self.path)
+        for d in (28, 30):
+            self.assertEqual(active(self.db, date(2026, 12, d)), ["001"])
+        self.assertEqual(active(self.db, date(2026, 12, 29)), [])
+        for d in (27, 31):
+            with self.assertRaisesRegex(ValueError, "outside feed coverage"):
+                active(self.db, date(2026, 12, d))
+
     def test_exception_only(self):
         self.feed("20261229,1,holiday\n", None)
         self.assertEqual(active(self.db, date(2026, 12, 29)), ["holiday"])

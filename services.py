@@ -63,6 +63,19 @@ def load(db, path, *, include_calls=False):
             raise ValueError("too many or duplicate archive entries")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN")
+        db.execute("CREATE TABLE coverage(start TEXT, end TEXT)")
+        for _, start, end in rows(
+            feed,
+            "feed_info.txt",
+            ["feed_publisher_name"],
+            ["feed_start_date", "feed_end_date"],
+        ):
+            if db.execute("SELECT 1 FROM coverage").fetchone():
+                raise ValueError("multiple feed_info records")
+            first, last = day(start) if start else None, day(end) if end else None
+            if first and last and first > last:
+                raise ValueError("reversed feed coverage")
+            db.execute("INSERT INTO coverage VALUES (?,?)", (first, last))
         db.execute("CREATE TABLE snapshot(sha256 TEXT)")
         db.execute("INSERT INTO snapshot VALUES (?)", (digest,))
         db.execute(
@@ -99,6 +112,13 @@ def load(db, path, *, include_calls=False):
 
 
 def active(db, when):
+    bounds = db.execute("SELECT start,end FROM coverage").fetchone()
+    if bounds:
+        first, last = bounds
+        if (first and when.isoformat() < first) or (last and when.isoformat() > last):
+            raise ValueError(
+                f"{when} outside feed coverage: {first or '?'} to {last or '?'}"
+            )
     return [
         row[0]
         for row in db.execute(
