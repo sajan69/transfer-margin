@@ -48,3 +48,18 @@ One Linux x86_64 run (Python 3.12.16, SQLite 3.55.0) took 34,801,153,053 ns. It 
 Use `python services.py timetable.zip 2026-12-30 --arrivals 02 R --origin 01` to find trips that allow regular boarding at 01 before regular drop-off at 02. The synthetic example returns Bay at 24:08:00. For the other end, `python services.py timetable.zip 2026-12-30 --board 01 R --destination 02` returns City at 24:01:00.
 
 The optional second stop filters by actual stop order on each trip. A loop can visit a stop more than once. Without an origin, arrivals require a prior stop but do not check boarding there. Without a destination, departures require a later stop but do not check drop-off there. Neither query checks transfers between trips.
+
+## Compare a connection on two dates
+
+Try the [synthetic timetable](test_transfers.py) in a directory without an existing demo.zip:
+
+```sh
+python -c "from test_transfers import fixture; fixture('demo.zip', 'X,Y,2,240,')"
+python connections.py demo.zip 2026-12-30 2026-12-31 --inbound A R X --outbound Y Q Z --arrival-from 23:58:00 --walk 120
+```
+
+Take route R from A to X, walk to Y and board Q toward Z. The [comparison](connections.py) selects the first arrival at X at or after the threshold on each service day, breaking ties by trip ID and stop sequence. It excludes that same trip from departures. The 23:58 arrival leaves three minutes before 24:01. The four-minute minimum exceeds the two-minute walk, so the margin is −60 seconds. Only the first date offers the 24:06 alternative. Redirect stdout to save JSON with inputs and ZIP hash.
+
+[Transfer rules](transfers.py) apply in one direction. Types 0 and 1 report recommended and timed connections without assuming a vehicle will wait. Type 2 requires a minimum; any supplied minimum (up to nine digits in seconds) applies alongside the walk using the larger value. Type 3 suppresses comparison. Missing rules report unspecified: walking time alone is a scenario, not confirmation of permission or a walkable path. A null arrival means no matching inbound call after applying the threshold. No adjacent service days are combined.
+
+Comparison mode rejects station, route, trip and linked-trip rules rather than guessing precedence. Use direct stop pairs in a root-level transfers.txt up to 16 MiB, or omit the file. The separate boards do not check transfer rules.

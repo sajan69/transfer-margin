@@ -1,9 +1,11 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
 
+from connections import analyse
 from services import load
 from transfers import rule
 
@@ -74,3 +76,42 @@ class Transfers(unittest.TestCase):
             self.assertEqual(
                 self.db.execute("SELECT name FROM sqlite_master").fetchall(), []
             )
+
+    def comparison(self, after="23:58:00"):
+        return analyse(
+            self.db,
+            [date(2026, 12, 30), date(2026, 12, 31)],
+            ["A", "R", "X"],
+            ["Y", "Q", "Z"],
+            120,
+            after,
+        )
+
+    def test_alternative_changes_by_day(self):
+        self.build("X,Y,2,240,")
+        first, second = self.comparison()["days"].values()
+        self.assertEqual(
+            first["comparison"],
+            ["24:01:00: margin -60 s", "Alternative 24:06:00: wait 480 s from arrival"],
+        )
+        self.assertEqual(
+            second["comparison"],
+            ["24:01:00: margin -60 s", "No later feasible departure listed"],
+        )
+
+    def test_prohibition(self):
+        self.build("X,Y,3,,")
+        result = self.comparison()
+        self.assertEqual(result["rule"], "prohibited")
+        for day in result["days"].values():
+            self.assertIsNotNone(day["arrival"])
+            self.assertIsNone(day["comparison"])
+
+    def test_unlisted_and_no_arrival(self):
+        self.build()
+        result = self.comparison()
+        self.assertEqual(result["rule"], "unspecified")
+        self.assertEqual(
+            result["days"]["2026-12-30"]["comparison"][0], "24:01:00: margin +60 s"
+        )
+        self.assertIsNone(self.comparison("23:58:01")["days"]["2026-12-30"]["arrival"])
