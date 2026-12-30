@@ -42,3 +42,9 @@ Run `python audit.py timetable.zip` to print the ZIP digest, table counts, overn
 On 30 December 2026 the [Queensland archive](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink/resource/e43b6b9f-fc2b-4630-a7c9-86dd5483552b) supplied a historical SEQ schedule covering 3 September to 2 November 2026. Source: Department of Transport and Main Roads, Translink Division, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived counts only; the download can change. ZIP SHA-256: `d9153a9158b53aa7f1d7dc4ffbb43b63e5e7cb2f3c190a7b91c27f6395fb8c57`.
 
 One Linux x86_64 run (Python 3.12.16, SQLite 3.55.0) took 34,801,153,053 ns. It loaded 175 weekly rows, 330 exceptions, 13,120 stops, 1,472 routes, 146,438 trips and 3,855,290 stop calls. Of those calls, 39,069 had departure times at or beyond 24:00, including terminals. This measures one import, not boarding opportunities or typical runtime. The ZIP had no transfers.txt; it cannot establish transfer permissions.
+
+## Choose a direction by stop
+
+Use `python services.py timetable.zip 2026-12-30 --arrivals 02 R --origin 01` to find trips that allow regular boarding at 01 before regular drop-off at 02. The synthetic example returns Bay at 24:08:00. For the other end, `python services.py timetable.zip 2026-12-30 --board 01 R --destination 02` returns City at 24:01:00.
+
+The optional second stop filters by actual stop order on each trip. A loop can visit a stop more than once. Without an origin, arrivals require a prior stop but do not check boarding there. Without a destination, departures require a later stop but do not check drop-off there. Neither query checks transfers between trips.

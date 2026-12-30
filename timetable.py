@@ -60,20 +60,35 @@ def import_calls(db, feed, rows):
     db.execute("CREATE INDEX departures ON calls(stop,departure)")
 
 
-def departures(db, service_ids, stop, route):
+def departures(db, service_ids, stop, route, *, destination=None):
+    return _board(db, service_ids, stop, route, destination, arriving=False)
+
+
+def arrivals(db, service_ids, stop, route, *, origin=None):
+    return _board(db, service_ids, stop, route, origin, arriving=True)
+
+
+def _board(db, service_ids, stop, route, other, *, arriving):
+    # Only fixed SQL fragments vary. All feed and passenger values are bound.
+    event, access, order, remote = (
+        ("arrival", "dropoff", "<", "pickup")
+        if arriving
+        else ("departure", "pickup", ">", "dropoff")
+    )
     db.execute("CREATE TEMP TABLE IF NOT EXISTS running(id TEXT PRIMARY KEY)")
     db.execute("DELETE FROM running")
     db.executemany("INSERT INTO running VALUES(?)", ((i,) for i in service_ids))
     result = db.execute(
-        """
-        SELECT c.departure,c.trip,t.headsign,s.name,r.short,r.long
+        f"""
+        SELECT c.{event},c.trip,t.headsign,s.name,r.short,r.long
         FROM calls c JOIN trips t ON c.trip=t.id JOIN running a ON t.service=a.id
         JOIN stops s ON s.id=c.stop JOIN routes r ON r.id=t.route
-        WHERE c.stop=? AND t.route=? AND c.pickup=0
-          AND EXISTS (SELECT 1 FROM calls n WHERE n.trip=c.trip AND n.seq>c.seq)
-        ORDER BY c.departure,c.trip,c.seq
+        WHERE c.stop=? AND t.route=? AND c.{access}=0
+          AND EXISTS (SELECT 1 FROM calls n WHERE n.trip=c.trip AND n.seq{order}c.seq
+            AND (? IS NULL OR (n.stop=? AND n.{remote}=0)))
+        ORDER BY c.{event},c.trip,c.seq
     """,
-        (stop, route),
+        (stop, route, other, other),
     )
     return [
         dict(

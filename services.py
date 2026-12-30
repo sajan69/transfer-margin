@@ -140,21 +140,43 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("dates", nargs="+", type=date.fromisoformat)
-    parser.add_argument("--board", nargs=2, metavar=("STOP", "ROUTE"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--arrivals", nargs=2, metavar=("STOP", "ROUTE"))
+    mode.add_argument("--board", nargs=2, metavar=("STOP", "ROUTE"))
+    parser.add_argument("--origin")
+    parser.add_argument("--destination")
     args = parser.parse_args()
+    if args.origin is not None and not args.arrivals:
+        parser.error("--origin requires --arrivals")
+    if args.destination is not None and not args.board:
+        parser.error("--destination requires --board")
     try:
         with closing(sqlite3.connect(":memory:")) as db:
-            digest = load(db, args.archive, include_calls=bool(args.board))
-            if args.board:
-                from timetable import departures
+            digest = load(
+                db, args.archive, include_calls=bool(args.board or args.arrivals)
+            )
+            if args.board or args.arrivals:
+                from timetable import arrivals, departures
+
+                if args.arrivals:
+                    key, query, options = "arrivals", arrivals, {"origin": args.origin}
+                else:
+                    key, query, options = (
+                        "departures",
+                        departures,
+                        {"destination": args.destination},
+                    )
 
                 print(
                     json.dumps(
                         {
                             "sha256": digest,
-                            "departures": {
-                                d.isoformat(): departures(
-                                    db, active(db, d), *args.board
+                            key: {
+                                d.isoformat(): query(
+                                    db,
+                                    active(db, d),
+                                    *(args.board or args.arrivals),
+                                    **options,
                                 )
                                 for d in args.dates
                             },

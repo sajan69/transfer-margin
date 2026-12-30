@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 from audit import audit
 from services import active, load
-from timetable import departures
+from timetable import arrivals, departures
 
 TIMES = """trip_id,stop_id,stop_sequence,arrival_time,departure_time,pickup_type
 T,01,1,23:59:00,24:01:00,
@@ -61,6 +61,32 @@ class Board(unittest.TestCase):
             dict(weekly=0, changes=1, stops=2, routes=1, trips=1, calls=2),
         )
         self.assertEqual(report["departures_after_service_midnight"], 2)
+
+    def test_arrivals(self):
+        self.build(TIMES.replace("24:08:00,0", "24:10:00,0"))
+        self.assertEqual(arrivals(self.db, ["S"], "01", "R"), [])
+        self.assertEqual(
+            arrivals(self.db, ["S"], "02", "R", origin="01")[0]["time"], "24:08:00"
+        )
+        self.assertEqual(arrivals(self.db, ["S"], "02", "R", origin="02"), [])
+        self.assertEqual(arrivals(self.db, [], "02", "R"), [])
+
+    def test_restricted_destination(self):
+        self.build(TIMES.replace("pickup_type", "drop_off_type"))
+        self.db.execute("UPDATE calls SET dropoff=1 WHERE stop='02'")
+        self.assertEqual(arrivals(self.db, ["S"], "02", "R"), [])
+        self.assertEqual(departures(self.db, ["S"], "01", "R", destination="02"), [])
+
+    def test_loop_direction(self):
+        self.build(TIMES + "T,01,9,24:15:00,24:15:00,0\n")
+        self.assertEqual(
+            len(departures(self.db, ["S"], "01", "R", destination="02")), 1
+        )
+        self.assertEqual(
+            arrivals(self.db, ["S"], "01", "R", origin="02")[0]["time"], "24:15:00"
+        )
+        self.db.execute("UPDATE calls SET pickup=2 WHERE stop='02'")
+        self.assertEqual(arrivals(self.db, ["S"], "01", "R", origin="02"), [])
 
     def test_pickup(self):
         for flag in "123":
