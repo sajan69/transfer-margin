@@ -82,3 +82,20 @@ Comparison mode rejects station, route, trip and linked-trip rules rather than g
 Run `python lookup.py demo.zip stops City` or `python lookup.py demo.zip routes 07` on the example above to find stop A or route R. [Lookup](lookup.py) searches IDs and labels by literal substring (ASCII case insensitive), prioritises exact IDs and returns up to 20 matches. Refine the query if `more` is true. Keep leading zeros when copying IDs.
 
 Lookup reads the calendar, stops and routes without indexing trips or stop times. A match does not establish service on a particular date. Compare the ZIP hash with the connection report to confirm both used the same snapshot.
+
+## Historical example: Caloundra to Noosa Heads
+
+Using the Queensland ZIP identified above (Translink, CC BY 4.0), compare route 600 into Maroochydore station platform 2 and route 620 from that platform to Noosa Heads station platform 1. Use the same snapshot saved as SEQ_GTFS.zip; later feeds may change IDs and times.
+
+```sh
+python connections.py SEQ_GTFS.zip 2026-09-11 2026-09-12 --inbound 301491 600-5079 320837 --outbound 320837 620-5079 320840 --arrival-from 08:00:00 --walk 240
+```
+
+| Service day | Arrival | First departure | Margin  | Alternative | Wait from arrival |
+| ----------- | ------- | --------------- | ------- | ----------- | ----------------- |
+| Fri 11 Sep  | 08:15   | 08:30           | +11 min | 09:00       | 45 min            |
+| Sat 12 Sep  | 08:00   | 08:00           | −4 min  | 08:30       | 30 min            |
+
+Both mornings list the same 08:00, 08:30 and 09:00 departures. The earlier Saturday arrival puts the simultaneous departure in the comparison, but the first departure meeting the four-minute allowance is **08:30 on both days**. The threshold applies at the interchange, not at Caloundra.
+
+These derived results were cross-checked in Python 3.12.16 by reading the ZIP CSVs directly: apply weekday ranges and date exceptions, filter trips by route and ordered endpoint calls with regular pickup and drop-off, then sort distinct times at the interchange. The feed has no transfer rule for this pair. Four minutes is an assumed buffer; these two dates cannot establish reliability or current service.
