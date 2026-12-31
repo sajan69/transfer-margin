@@ -17,7 +17,20 @@ Enter eligible departures in one direction on the same [GTFS service day](https:
 
 The [calculator](margin.py) does not import schedules, determine transfer permissions or account for delays. Check dates, platform access and applicable restrictions separately.
 
-Run [tests](test_margin.py) with `python -m unittest -v`. CI also runs Ruff 0.17.8 (`ruff format --check .`, `ruff check .`), Prettier 3.10.3 on Markdown and workflow YAML, and Lychee 0.24.2 on README links.
+Install Flask with `python -m pip install Flask==3.1.3` for the viewer and test suite. Run [tests](test_margin.py) with `python -m unittest -v`. CI also runs Ruff 0.17.8 (`ruff format --check .`, `ruff check .`), Prettier 3.10.3 on CSS, Markdown and workflow YAML, and Lychee 0.24.2 on README links.
+
+## Local timetable viewer
+
+In a fresh checkout with Flask installed, create a synthetic timetable or replace `demo.zip` with your local feed:
+
+```sh
+python -c "from test_transfers import fixture; fixture('demo.zip', 'X,Y,2,240,')"
+python web.py demo.zip
+```
+
+Open `http://127.0.0.1:8765/` after import. Enter City → 07 → East and West → 09 → Bay in field order. Compare 2026-12-30 and 2026-12-31 from 23:58:00 with a 120-second walk. Both first departures fall short by 60 seconds under the four-minute minimum. Only the first date has a 24:06 fallback.
+
+Use names or IDs. For ambiguous matches choose an ID from the field suggestions and submit again. Download JSON to save the comparison. The [viewer](web.py) loads one archive in memory for a trusted local user. Keep the development server on loopback. Results describe schedules, not live conditions.
 
 ## Compare service calendars
 
