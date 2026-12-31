@@ -38,8 +38,11 @@ def check(browser, url, width):
     compare = page.get_by_role("button", name="Compare dates")
     compare.press("Enter")
     expect(page.get_by_role("alert")).to_contain_text("distinct dates")
+    expect(page.get_by_label("Start", exact=True)).to_have_value("City")
     page.get_by_label("Compare with").fill("2026-12-31")
     compare.press("Enter")
+    expect(page.get_by_label("Finish")).to_have_value("Bay")
+    expect(page.get_by_label("First route")).to_have_value("07")
     days = page.get_by_role("article")
     expect(days).to_have_count(2)
     for i in range(2):

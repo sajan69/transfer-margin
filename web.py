@@ -65,10 +65,11 @@ def create_app(db):
         if request.method == "POST":
             values = request.form.to_dict()
             try:
-                options = resolve(db, values)
+                resolved = values.copy()
+                options = resolve(db, resolved)
                 if not options:
                     dates = [date.fromisoformat(values[k]) for k in ("first", "second")]
-                    ids = [values[k] for k in FIELDS]
+                    ids = [resolved[k] for k in FIELDS]
                     report = analyse(
                         db,
                         dates,

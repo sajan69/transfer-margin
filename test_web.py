@@ -39,6 +39,13 @@ class Viewer(unittest.TestCase):
         self.assertEqual(export.json["inbound"], ["A", "R", "X"])
         self.assertIn("attachment", export.headers["Content-Disposition"])
 
+    def test_partial_lookup_keeps_original_labels(self):
+        page = self.client.post(self.url, data=dict(self.data, end="unknown"))
+        self.assertEqual(page.status_code, 400)
+        self.assertIn(b'value="City"', page.data)
+        self.assertIn(b'value="07"', page.data)
+        self.assertIn(b"Finish: no matches", page.data)
+
     def test_boundaries(self):
         self.assertEqual(self.client.get("http://example.org/").status_code, 400)
         page = self.client.post(self.url, data=dict(self.data, end="<script>"))
