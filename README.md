@@ -1,6 +1,6 @@
 # TransferMargin
 
-Check a scheduled change using times you supply. With Python 3.12, run this synthetic example offline:
+Compare a scheduled transfer across two dates in the [local viewer](#local-timetable-viewer), or check times you supply without a timetable. With Python 3.12, run this synthetic example offline:
 
 ```sh
 python margin.py 23:58:00 23:59:00 24:01:00 24:07:00 --walk 240
@@ -31,6 +31,22 @@ python web.py demo.zip
 Open `http://127.0.0.1:8765/` after import. Enter City → 07 → East and West → 09 → Bay in field order. Compare 2026-12-30 and 2026-12-31 from 23:58:00 with a 120-second walk. Both first departures fall short by 60 seconds under the four-minute minimum. Only the first date has a 24:06 fallback.
 
 Use names or IDs. For ambiguous matches choose an ID from the field suggestions and submit again. Download JSON to save the comparison. The [viewer](web.py) loads one archive in memory for a trusted local user. Keep the development server on loopback. Results describe schedules, not live conditions.
+
+### How the viewer works
+
+The server imports the selected ZIP once into in-memory SQLite. Each submission resolves names to IDs and calls the same [comparison function](connections.py) as the CLI. HTML keeps the original search terms editable; the JSON download records resolved IDs and the archive digest. Restart the server to change feeds. There is no account isolation or live update service.
+
+### Reproduce the browser check
+
+With Flask installed, run these commands from the repository root on Ubuntu as in [CI](.github/workflows/check.yml). The browser installation downloads Chromium and may require permission to install system packages.
+
+```sh
+python -m pip install playwright==1.66.1
+python -m playwright install --with-deps chromium
+python browser_check.py
+```
+
+The [browser check](browser_check.py) starts a temporary loopback server with synthetic data. It exercises keyboard focus, correcting duplicate dates, retained labels, overnight results and the JSON download. Inspect `screens/board-375.png` and `screens/board-1280.png` after the run. These are Chromium viewports with reduced motion requested, not physical device or cross-browser tests.
 
 ## Compare service calendars
 
